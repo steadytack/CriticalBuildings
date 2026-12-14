@@ -42,6 +42,10 @@ OVERRIDE_CSV_NAMES = {
     "review_decision": "Review Decision", "verification_override": "Verification Override",
     "exclude": "Exclude (Y)", "exclude_site": "Exclude Site (Y)",
 }
+# Every table the store knows about. Table and ORDER BY names are interpolated into SQL, so they are checked against this list first.
+ALL_TABLES = frozenset(STATE_TABLES + ("rule", "rule_tag", "rule_set_version", "reference_mapping", "role_setting", "role_type_min",
+                                       "role_osm_value", "override", "change_log"))
+ORDER_BY = re.compile(r"^\s*[A-Za-z_][A-Za-z0-9_]*(\s+(ASC|DESC))?(\s*,\s*[A-Za-z_][A-Za-z0-9_]*(\s+(ASC|DESC))?)*\s*$", re.IGNORECASE)
 TABLE_KEYS = {"rule": "rule_ref", "rule_tag": "id", "reference_mapping": "id"}
 TABLE_COLS = {"rule": RULE_COLS, "rule_tag": TAG_COLS, "reference_mapping": MAP_COLS}
 
@@ -148,6 +152,10 @@ class ControlStore:
             self._log(c, user, "settings.yml", setting, "update", old, new, reason.strip())
 
     def table_df(self, table, order=None):
+        if table not in ALL_TABLES:
+            raise ControlError(f"Unknown table: {table!r}")
+        if order is not None and not ORDER_BY.match(order):
+            raise ControlError(f"Unsupported ORDER BY clause: {order!r}")
         with (self.state_conn() if table in STATE_TABLES else self.conn()) as c:
             return pd.read_sql_query(f"SELECT * FROM {table}" + (f" ORDER BY {order}" if order else ""), c)
 
