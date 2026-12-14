@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "properties-ui",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "critical_buildings", "properties-ui", "--headless"],
+      "port": 8502
+    }
+  ]
+}
