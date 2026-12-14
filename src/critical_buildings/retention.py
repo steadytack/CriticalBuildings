@@ -155,6 +155,22 @@ def restore(store, layer, name, archive_dir=None, area=paths.DEFAULT_AREA):
         return _restore(store, layer, name, archive_dir, area)
 
 
+def _extract_inside(z, dest):
+    """Extract every member of zip `z` into `dest`, refusing any member whose path would land outside `dest`
+    (absolute paths, drive letters or '..' parts, as in a crafted "zip slip" archive). Nothing is written if one fails."""
+    root = Path(dest).resolve()
+    targets = []
+    for info in z.infolist():
+        name = info.filename.replace("\\", "/")
+        if name.startswith("/") or re.match(r"^[A-Za-z]:", name) or ".." in name.split("/"):
+            raise ValueError(f"Archive member {info.filename!r} would be written outside the restore folder")
+        target = (root / name).resolve()
+        if target != root and root not in target.parents:
+            raise ValueError(f"Archive member {info.filename!r} would be written outside the restore folder")
+        targets.append(info)
+    z.extractall(root, members=targets)
+
+
 def _restore(store, layer, name, archive_dir, area):
     archive_dir = Path(archive_dir or paths.ARCHIVE)
     if layer == "gold":
@@ -168,7 +184,7 @@ def _restore(store, layer, name, archive_dir, area):
     if dest.exists():
         raise FileExistsError(f"{dest} already exists")
     with zipfile.ZipFile(zp) as z:
-        z.extractall(dest)
+        _extract_inside(z, dest)
     if layer == "gold":
         store.update_run(name, status="succeeded", archive_path=None)
     return dest
